@@ -9,10 +9,9 @@ from openai import OpenAI
 from openai import APIError, APIConnectionError, RateLimitError
 from config import get_config
 from prompts import get_prompt, get_role_name
-from utils import trim_history, print_divider, save_chat_history, load_chat_history, count_tokens, format_token_count
+from utils import trim_history, print_divider, count_tokens, format_token_count
+from save_chat import save_history_to_md, load_history_from_md, load_latest_history, list_history_files, sanitize_filename, get_history_dir
 from logger import setup_logger, log_message, log_error, log_system_event
-
-
 class ChatBot:
     """聊天机器人核心类"""
     
@@ -25,10 +24,19 @@ class ChatBot:
         self.config = get_config()
         
         # 创建OpenAI客户端
-        self.client = OpenAI(
-            api_key=self.config.API_KEY,
-            base_url=self.config.BASE_URL
-        )
+        try:
+            self.client = OpenAI(
+                api_key=self.config.API_KEY,
+                base_url=self.config.BASE_URL
+            )
+        except TypeError as e:
+            # 处理可能的版本兼容性问题
+            log_error(e, "OpenAI客户端初始化版本兼容性问题，尝试简化初始化", logger=self.logger)
+            self.client = OpenAI(
+                api_key=self.config.API_KEY
+            )
+            if self.config.BASE_URL:
+                self.client.base_url = self.config.BASE_URL
         
         # 设置角色
         self.role_key = role_key or self.config.DEFAULT_ROLE
@@ -69,32 +77,32 @@ class ChatBot:
         
         if isinstance(error, APIConnectionError):
             print()
-            print(u"\u274C 连接错误: 无法连接到API服务器")
+            print("❌ 连接错误: 无法连接到API服务器")
             if retry_count < max_retries:
-                print(u"\u23F3 正在重试... ({}/{})".format(retry_count + 1, max_retries))
+                print("⏳ 正在重试... ({}/{})".format(retry_count + 1, max_retries))
                 time.sleep(2)
                 return True
             else:
-                print(u"\u274C 重试失败，请检查网络连接或稍后再试")
+                print("❌ 重试失败，请检查网络连接或稍后再试")
                 return False
                 
         elif isinstance(error, RateLimitError):
             print()
-            print(u"\u274C 请求频率超限")
+            print("❌ 请求频率超限")
             if retry_count < max_retries:
                 wait_time = 2 * (retry_count + 1)
-                print(u"\u23F3 等待 {} 秒后重试... ({}/{})".format(wait_time, retry_count + 1, max_retries))
+                print("⏳ 等待 {} 秒后重试... ({}/{})".format(wait_time, retry_count + 1, max_retries))
                 time.sleep(wait_time)
                 return True
             else:
-                print(u"\u274C 请求过于频繁，请稍后再试")
+                print("❌ 请求过于频繁，请稍后再试")
                 return False
                 
         elif isinstance(error, APIError):
             print()
-            print(u"\u274C API错误: {}".format(error))
+            print("❌ API错误: {}".format(error))
             if retry_count < max_retries:
-                print(u"\u23F3 正在重试... ({}/{})".format(retry_count + 1, max_retries))
+                print("⏳ 正在重试... ({}/{})".format(retry_count + 1, max_retries))
                 time.sleep(1)
                 return True
             else:
@@ -102,7 +110,7 @@ class ChatBot:
                 
         else:
             print()
-            print(u"\u274C 发生错误: {}".format(error))
+            print("❌ 发生错误: {}".format(error))
             return False
     
     def chat(self, user_input):
@@ -117,9 +125,16 @@ class ChatBot:
         """
         # 验证用户输入
         if not user_input or not user_input.strip():
-            print(u"\u26A0\uFE0F 输入内容不能为空！")
+            print("⚠️  输入内容不能为空！")
             print_divider()
             return ""
+        
+        # SEC-004 修复：限制用户输入最大长度，防止内存耗尽和高额 API 费用
+        MAX_INPUT_LENGTH = 10000
+        user_input = user_input.strip()
+        if len(user_input) > MAX_INPUT_LENGTH:
+            print(f"⚠️  输入内容过长（最多 {MAX_INPUT_LENGTH} 字符），已自动截断")
+            user_input = user_input[:MAX_INPUT_LENGTH]
             
         # 记录用户消息
         log_message("user", user_input.strip(), logger=self.logger)
@@ -192,7 +207,7 @@ class ChatBot:
         print_divider()
         # 显示token使用情况
         print(format_token_count(input_tokens, output_tokens))
-        print(u"\U0001F4CA 当前历史记录: {}/{}".format(len(self.messages), self.config.MAX_HISTORY_LENGTH))
+        print("📊 当前历史记录: {}/{}".format(len(self.messages), self.config.MAX_HISTORY_LENGTH))
         
         return ai_response
     
@@ -230,23 +245,53 @@ class ChatBot:
         """清空对话历史"""
         log_system_event("清空对话历史", logger=self.logger)
         self.messages = [self.system_message]
-        print(u"\u2705 对话历史已清空！")
+        print("✅ 对话历史已清空！")
     
-    def save_history(self, filename="chat_history.txt"):
-        """保存对话历史到文件"""
+    def save_history(self, filename=None):
+        """保存对话历史到Markdown文件"""
         log_system_event("保存对话历史", filename, logger=self.logger)
-        success = save_chat_history(self.messages, filename)
-        if success:
-            print(u"\u2705 对话历史已保存到 {}！".format(filename))
-        return success
+        filepath = save_history_to_md(self.messages, filename)
+        if filepath:
+            import os
+            display_name = os.path.basename(filepath)
+            print("✅ 对话历史已保存到 {}！".format(display_name))
+            return True
+        return False
     
-    def load_history(self, filename="chat_history.txt"):
+    def load_history(self, filename=None, max_messages=20):
         """从文件加载对话历史"""
-        log_system_event("加载对话历史", filename, logger=self.logger)
-        loaded_messages = load_chat_history(filename)
+        if filename:
+            log_system_event("加载对话历史", filename, logger=self.logger)
+            import os
+            history_dir = get_history_dir()
+            
+            # SEC-001 修复：安全清理文件名，绝不使用原始用户输入作为路径
+            safe_filename = sanitize_filename(filename)
+            if not safe_filename:
+                print("⚠️  文件名无效，请使用字母、数字、下划线或短横线")
+                return False
+            
+            filepath = os.path.join(history_dir, safe_filename)
+            display_name = safe_filename
+            
+            # SEC-001 修复：验证最终路径确实在 history_dir 内（防止路径穿越）
+            real_history_dir = os.path.realpath(history_dir)
+            real_filepath = os.path.realpath(filepath)
+            if not real_filepath.startswith(real_history_dir + os.sep) and real_filepath != real_history_dir:
+                print("⚠️  文件名不合法")
+                return False
+            
+            if not os.path.exists(filepath):
+                print(f"⚠️  文件 {display_name} 不存在")
+                return False
+            
+            loaded_messages = load_history_from_md(filepath, max_messages)
+        else:
+            log_system_event("加载最新对话历史", logger=self.logger)
+            loaded_messages, display_name = load_latest_history(max_messages)
         
         if not loaded_messages:
-            print(u"\u26A0\uFE0F 未找到历史记录或加载失败")
+            print("⚠️  未找到历史记录或加载失败")
             return False
         
         # 保留system message，然后合并加载的历史
@@ -262,6 +307,21 @@ class ChatBot:
             self.config.MAX_HISTORY_LENGTH
         )
         
-        print(u"\u2705 已加载 {} 条历史记录！".format(len(self.messages)))
+        print("✅ 已从 {} 加载 {} 条历史记录！".format(display_name, len(self.messages)))
         return True
+    
+    def list_available_history(self):
+        """列出可用的历史记录文件"""
+        files = list_history_files()
+        if not files:
+            print("⚠️  没有找到历史记录文件")
+            return []
+        
+        import os
+        print("📋  可用的历史记录文件:")
+        for i, filepath in enumerate(files, 1):
+            filename = os.path.basename(filepath)
+            print(f"  {i}. {filename}")
+        
+        return files
 

@@ -65,19 +65,40 @@ def main():
             
             if user_input.lower() == "save":
                 print()
-                filename = input("请输入保存文件名 (默认: chat_history.txt): ").strip()
+                filename = input("请输入保存文件名 (可选，默认使用时间戳): ").strip()
                 if not filename:
-                    filename = "chat_history.txt"
+                    filename = None
                 bot.save_history(filename)
                 print_divider()
                 continue
             
             if user_input.lower() == "load":
                 print()
-                filename = input("请输入加载文件名 (默认: chat_history.txt): ").strip()
-                if not filename:
-                    filename = "chat_history.txt"
-                bot.load_history(filename)
+                # 先列出可用的历史记录
+                available_files = bot.list_available_history()
+                print()
+                if available_files:
+                    print("输入文件名加载，或直接按回车加载最新记录")
+                    print("输入数字选择列表中的文件")
+                    filename_input = input("请输入: ").strip()
+                    
+                    if filename_input.isdigit():
+                        # 用户输入了数字，从列表中选择
+                        idx = int(filename_input) - 1
+                        if 0 <= idx <len(available_files):
+                            import os
+                            filename = os.path.basename(available_files[idx])
+                            bot.load_history(filename)
+                        else:
+                            print("无效的选择！")
+                    elif filename_input:
+                        # 用户输入了文件名
+                        bot.load_history(filename_input)
+                    else:
+                        # 直接回车，加载最新
+                        bot.load_history()
+                else:
+                    print("没有可用的历史记1录文件")
                 print_divider()
                 continue
             
@@ -94,7 +115,7 @@ def main():
             break
         except Exception as e:
             print()
-            print(u"\u274C 发生错误: {}".format(e))
+            print("❌ 发生错误: {}".format(e))
             from logger import log_error
             log_error(e, "主循环异常", logger=logger)
             print_divider()

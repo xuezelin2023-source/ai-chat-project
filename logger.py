@@ -6,9 +6,28 @@
 
 import logging
 import os
+import re
 from datetime import datetime
 from typing import Optional
-def setup_logger(name: str = "ai_chatbot", log_dir: str = "logs", 
+
+# 获取 logger.py 所在目录作为项目根目录
+_PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# SEC-003 修复：匹配常见 API 密钥格式的正则（用于日志脱敏）
+_SENSITIVE_PATTERN = re.compile(
+    r'(?:api[_-]?key|token|secret|password|authorization)'
+    r'[\s:=]*'
+    r'["\']?([A-Za-z0-9_\-]{8,})["\']?',
+    re.IGNORECASE
+)
+
+
+def _sanitize_log_message(message: str) -> str:
+    """SEC-003 修复：对日志消息中的敏感信息进行脱敏"""
+    return _SENSITIVE_PATTERN.sub(lambda m: m.group(0).replace(m.group(1), '***REDACTED***'), message)
+
+
+def setup_logger(name: str = "ai_chatbot", log_dir: str = None, 
                 console_level: int = logging.INFO, 
                 file_level: int = logging.DEBUG) -> logging.Logger:
     """
@@ -33,6 +52,8 @@ def setup_logger(name: str = "ai_chatbot", log_dir: str = "logs",
         return logger
     
     # 创建日志目录
+    if log_dir is None:
+        log_dir = os.path.join(_PROJECT_DIR, "logs")
     if not os.path.exists(log_dir):
         os.makedirs(log_dir)
     
@@ -89,10 +110,14 @@ def log_error(error: Exception, context: str = "", logger: Optional[logging.Logg
     if logger is None:
         logger = setup_logger()
     
-    if context:
-        logger.error(f"{context}: {type(error).__name__}: {error}", exc_info=True)
+    # SEC-003 修复：对错误信息进行脱敏，避免 API 密钥泄露到日志
+    safe_error_msg = _sanitize_log_message(str(error))
+    safe_context = _sanitize_log_message(context)
+    
+    if safe_context:
+        logger.error(f"{safe_context}: {type(error).__name__}: {safe_error_msg}")
     else:
-        logger.error(f"{type(error).__name__}: {error}", exc_info=True)
+        logger.error(f"{type(error).__name__}: {safe_error_msg}")
 
 
 def log_system_event(event: str, details: str = "", logger: Optional[logging.Logger] = None) -> None:

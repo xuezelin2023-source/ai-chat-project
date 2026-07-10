@@ -66,56 +66,6 @@ def trim_history(messages, system_message, max_length):
     return trimmed
 
 
-def save_chat_history(messages, filename="chat_history.txt"):
-    """保存对话历史到文件"""
-    try:
-        with open(filename, "w", encoding="utf-8") as f:
-            for msg in messages:
-                f.write("[%s]\n%s\n\n" % (msg["role"].upper(), msg["content"]))
-        return True
-    except Exception as e:
-        print("保存失败: %s" % e)
-        return False
-
-
-def load_chat_history(filename="chat_history.txt"):
-    """从文件加载对话历史"""
-    try:
-        messages = []
-        with open(filename, "r", encoding="utf-8") as f:
-            content = f.read()
-
-        lines = content.split("\n")
-        current_role = None
-        current_content = []
-
-        for line in lines:
-            line = line.strip()
-            if line.startswith("[") and line.endswith("]"):
-                if current_role and current_content:
-                    messages.append({
-                        "role": current_role.lower(),
-                        "content": "\n".join(current_content).strip()
-                    })
-                current_role = line[1:-1]
-                current_content = []
-            elif line:
-                current_content.append(line)
-
-        if current_role and current_content:
-            messages.append({
-                "role": current_role.lower(),
-                "content": "\n".join(current_content).strip()
-            })
-
-        return messages
-    except IOError:
-        return []
-    except Exception as e:
-        print("加载失败: %s" % e)
-        return []
-
-
 def count_tokens(text):
     """
     简单估算token数量
