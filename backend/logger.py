@@ -10,8 +10,8 @@ import re
 from datetime import datetime
 from typing import Optional
 
-# 获取 logger.py 所在目录作为项目根目录
-_PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
+# 获取 logger.py 所在目录的上级目录作为项目根目录
+_PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # SEC-003 修复：匹配常见 API 密钥格式的正则（用于日志脱敏）
 _SENSITIVE_PATTERN = re.compile(

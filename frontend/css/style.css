@@ -1,0 +1,222 @@
+﻿/* ========== AI Chat Frontend ========== */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", sans-serif;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    background: #f0f2f5;
+}
+
+#app {
+    width: 100%;
+    max-width: 800px;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    box-shadow: 0 0 20px rgba(0,0,0,0.05);
+}
+
+/* ===== Header ===== */
+header {
+    padding: 14px 20px;
+    background: #fff;
+    border-bottom: 1px solid #e8e8e8;
+    text-align: center;
+    flex-shrink: 0;
+}
+
+header h1 {
+    font-size: 17px;
+    font-weight: 600;
+    color: #1a1a1a;
+}
+
+/* ===== Chat Box ===== */
+#chat-box {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    scroll-behavior: smooth;
+}
+
+/* ===== Chat Bubbles ===== */
+.message {
+    max-width: 80%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    line-height: 1.6;
+    font-size: 14px;
+    word-wrap: break-word;
+    white-space: pre-wrap;
+}
+
+/* 用户消息 - 靠右，蓝色 */
+.message.user {
+    align-self: flex-end;
+    background: #007aff;
+    color: #fff;
+    border-bottom-right-radius: 4px;
+}
+
+/* AI 消息 - 靠左，灰色 */
+.message.assistant {
+    align-self: flex-start;
+    background: #f0f0f0;
+    color: #1a1a1a;
+    border-bottom-left-radius: 4px;
+}
+
+/* Markdown 渲染内容在气泡内的样式 */
+.message.assistant p {
+    margin: 4px 0;
+}
+
+.message.assistant ul,
+.message.assistant ol {
+    padding-left: 20px;
+    margin: 4px 0;
+}
+
+.message.assistant pre {
+    background: #282c34;
+    color: #abb2bf;
+    padding: 12px;
+    border-radius: 8px;
+    overflow-x: auto;
+    font-size: 13px;
+    margin: 8px 0;
+}
+
+.message.assistant code {
+    font-family: "SF Mono", "Consolas", "Courier New", monospace;
+    font-size: 13px;
+}
+
+.message.assistant :not(pre) > code {
+    background: #e8e8e8;
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+
+.message.assistant h1,
+.message.assistant h2,
+.message.assistant h3 {
+    margin: 8px 0 4px;
+}
+
+.message.assistant blockquote {
+    border-left: 3px solid #007aff;
+    padding-left: 10px;
+    margin: 6px 0;
+    color: #666;
+}
+
+.message.assistant table {
+    border-collapse: collapse;
+    margin: 8px 0;
+    font-size: 13px;
+}
+
+.message.assistant th,
+.message.assistant td {
+    border: 1px solid #ddd;
+    padding: 6px 10px;
+}
+
+.message.assistant th {
+    background: #e8e8e8;
+    font-weight: 600;
+}
+
+/* ===== Loading Animation ===== */
+.message.assistant.loading {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-style: italic;
+    color: #888;
+}
+
+.loading-dots::after {
+    content: "";
+    animation: dots 1.5s steps(4, end) infinite;
+}
+
+@keyframes dots {
+    0%   { content: ""; }
+    25%  { content: "."; }
+    50%  { content: ".."; }
+    75%  { content: "..."; }
+    100% { content: ""; }
+}
+
+/* ===== Footer / Input ===== */
+footer {
+    display: flex;
+    padding: 10px 16px;
+    border-top: 1px solid #e8e8e8;
+    gap: 8px;
+    background: #fff;
+    flex-shrink: 0;
+}
+
+#user-input {
+    flex: 1;
+    padding: 10px 12px;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    resize: none;
+    font-size: 14px;
+    line-height: 1.5;
+    outline: none;
+    font-family: inherit;
+    max-height: 120px;
+    transition: border-color 0.2s;
+}
+
+#user-input:focus {
+    border-color: #007aff;
+    box-shadow: 0 0 0 2px rgba(0,122,255,0.1);
+}
+
+#user-input::placeholder {
+    color: #aaa;
+}
+
+#send-btn {
+    padding: 0 20px;
+    background: #007aff;
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    transition: background 0.2s, transform 0.1s;
+    flex-shrink: 0;
+}
+
+#send-btn:hover {
+    background: #0056b3;
+}
+
+#send-btn:active {
+    transform: scale(0.96);
+}
+
+#send-btn:disabled {
+    background: #ccc;
+    cursor: not-allowed;
+    transform: none;
+}

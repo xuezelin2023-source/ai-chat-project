@@ -11,8 +11,8 @@ import glob
 from datetime import datetime
 
 
-# 获取 save_chat.py 所在目录作为项目根目录
-_PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
+# 获取 save_chat.py 所在目录的上级目录作为项目根目录
+_PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def get_history_dir():
@@ -330,4 +330,3 @@ def load_latest_history(max_messages=20):
     messages = load_history_from_md(latest_file, max_messages)
     
     return messages, filename
-

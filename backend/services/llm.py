@@ -1,5 +1,4 @@
-﻿"""
-LLM Service - AI 调用业务层
+﻿"""LLM Service - AI 调用业务层
 
 封装所有与大模型交互的逻辑，复用 Day1-3 已有的代码组件。
 被 routers/chat.py 调用，对外暴露 LLMService 类。
@@ -8,8 +7,8 @@ LLM Service - AI 调用业务层
 from openai import OpenAI
 from openai import APIError, APIConnectionError, RateLimitError
 
-from config import get_config
-from prompts.default import get_prompt, list_available_models
+from backend.config import get_config
+from backend.prompts.default import get_prompt, list_available_models
 
 
 class LLMService:

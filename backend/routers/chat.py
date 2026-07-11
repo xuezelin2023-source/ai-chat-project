@@ -1,13 +1,12 @@
-﻿"""
-Chat Router - AI 聊天接口路由层
+﻿"""Chat Router - AI 聊天接口路由层
 
 定义所有与 AI 聊天相关的 HTTP 接口。
 """
 
 from fastapi import APIRouter, HTTPException
-from models.request import ChatRequest, ChatResponse, ErrorResponse
-from services.llm import LLMService
-from prompts.default import list_available_roles, list_available_models
+from backend.models.request import ChatRequest, ChatResponse, ErrorResponse
+from backend.services.llm import LLMService
+from backend.prompts.default import list_available_roles, list_available_models
 
 # 创建路由
 router = APIRouter(tags=["Chat"])

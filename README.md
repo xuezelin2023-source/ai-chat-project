@@ -1,191 +1,257 @@
-# AI ChatBot
+# AI Chat Assistant
 
-基于 OpenAI 兼容 API 的命令行聊天机器人，支持多角色切换、流式输出、对话历史持久化和 Token 用量统计。
+一个基于 **FastAPI + DeepSeek/Qwen API** 的企业级 AI 聊天助手。
+支持多角色对话、RESTful API、Web 聊天界面，可作为后端服务被前端、APP、小程序调用。
 
-## 功能概览
+---
 
-- **多角色对话** — 内置 5 种专业角色（默认助手、Python 老师、产品经理、数据分析师、HR 面试官），可随时切换
-- **流式输出** — 逐字打印 AI 回复，实时可见
-- **对话历史管理** — 以 Markdown 格式保存对话记录，按时间戳自动命名，支持加载最近 20 条消息以节省 Token
-- **Token 统计** — 每次对话后显示预估的输入/输出 Token 用量
-- **错误重试** — API 请求失败时自动重试（最多 3 次），支持连接错误、限流、通用 API 错误
-- **日志系统** — 完整的日志记录，按日期分文件存储，敏感信息自动脱敏
-- **安全加固** — 路径穿越防护、文件名白名单过滤、输入长度限制、API 密钥日志脱敏
-
-## 工作流程
+## 架构概览
 
 ```
-用户启动程序
-    │
-    ▼
-┌─────────────────┐
-│   main.py       │  程序入口，用户交互循环
-│   选择角色       │
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐     ┌──────────────┐
-│   chat.py       │────▶│  config.py   │  读取 API 配置
-│   ChatBot 类    │     │  (单例模式)   │
-│                 │     └──────────────┘
-│  ┌───────────┐  │     ┌──────────────┐
-│  │ prompts.py│◀─┤────▶│  OpenAI API  │  调用大模型
-│  └───────────┘  │     └──────────────┘
-│                 │
-│  ┌───────────┐  │     ┌──────────────┐
-│  │save_chat.py│◀─┤────▶│ chat_history/│  持久化对话记录
-│  └───────────┘  │     │  (*.md)      │
-│                 │     └──────────────┘
-│  ┌───────────┐  │     ┌──────────────┐
-│  │ logger.py │◀─┤────▶│   logs/      │  日志存储
-│  └───────────┘  │     │  (*.log)     │
-└─────────────────┘     └──────────────┘
+┌─────────────────────────────────────────────────┐
+│                  客户端 (Client)                  │
+│  ┌──────────┐  ┌──────────┐  ┌───────────────┐  │
+│  │ 浏览器    │  │ Postman  │  │ 小程序/APP    │  │
+│  └────┬─────┘  └────┬─────┘  └───────┬───────┘  │
+└───────┼──────────────┼────────────────┼──────────┘
+        │              │                │
+        └──────────────┼────────────────┘
+                       │ HTTP / JSON
+                       ▼
+┌──────────────────────────────────────────────────┐
+│            FastAPI 后端服务                       │
+│  ┌──────────┐  ┌──────────┐  ┌───────────────┐  │
+│  │  Router   │→│  Service  │→│   LLM API     │  │
+│  │ (路由层)  │  │ (业务层)  │  │ (模型调用)    │  │
+│  └──────────┘  └──────────┘  └───────┬───────┘  │
+│                                       │          │
+│  ┌──────────┐  ┌──────────┐          ▼          │
+│  │  Pydantic │  │  Config  │  DeepSeek / Qwen   │
+│  │ (数据验证)│  │ (配置管理)│                     │
+│  └──────────┘  └──────────┘                      │
+└──────────────────────────────────────────────────┘
 ```
 
-**一次完整对话流程：**
+**核心流程**：Client → HTTP → Router → Service → LLM API → JSON Response
 
-1. 用户输入文本 → `main.py` 接收
-2. `ChatBot.chat()` 验证输入长度（上限 10000 字符）
-3. 将用户消息追加到 `self.messages`，修剪历史记录
-4. 通过 OpenAI SDK 调用 API（流式/非流式）
-5. 实时打印 AI 回复，追加到对话历史
-6. 显示 Token 用量和当前历史记录数
-7. 日志系统记录完整交互过程（敏感信息脱敏）
+这种分层架构是 AI 后端服务的标准模式，后续增加 RAG、Agent、数据库等能力时，只需在 Service 层扩展。
 
 ## 项目结构
 
-```
+`
 AI-ChatBot/
-├── main.py              # 主程序入口，用户交互循环和命令分发
-├── chat.py              # ChatBot 核心类，对话逻辑和 API 调用
-├── config.py            # 配置管理（单例模式），从 .env 加载
-├── prompts.py           # 角色 Prompt 库和角色名称映射
-├── save_chat.py         # 对话历史持久化（保存/加载 Markdown 文件）
-├── logger.py            # 日志系统，按日期分文件，敏感信息脱敏
-├── utils.py             # 工具函数（Token 估算、历史修剪、打印格式化）
-├── requirements.txt     # Python 依赖
-├── .env                 # 环境变量（API 密钥等，不提交到 Git）
-├── .gitignore           # Git 忽略规则
-├── chat_history/        # 对话历史存储目录（Markdown 格式）
-└── logs/                # 日志文件目录（按日期命名）
-```
+│
+├── backend/                    # 后端代码
+│   ├── app.py                  FastAPI 入口，注册路由
+│   ├── config.py               配置管理（单例模式）
+│   ├── main.py                 CLI 聊天入口（Day1-3 保留）
+│   ├── chat.py                 ChatBot 核心类
+│   ├── save_chat.py            对话历史持久化
+│   ├── logger.py               日志系统
+│   ├── utils.py                工具函数
+│   ├── models/
+│   │   └── request.py          Pydantic 请求/响应模型
+│   ├── services/
+│   │   └── llm.py              AI 调用业务层
+│   ├── routers/
+│   │   └── chat.py             接口路由（/chat, /health, /models）
+│   └── prompts/
+│       └── default.py          角色 Prompt 库
+│
+├── frontend/                   # 前端代码
+│   ├── index.html              主页面
+│   ├── css/
+│   │   └── style.css           样式
+│   └── js/
+│       └── app.js              前端逻辑（fetch 调用 API）
+│
+├── .env                        API 配置
+├── requirements.txt            依赖
+├── README.md                   项目说明
+├── chat_history/               对话历史存储
+└── logs/                       日志文件
+`
 
-## 安装与使用
 
-### 1. 安装依赖
+## 设计思想
 
-```bash
+本项目按照**企业级分层架构**设计，每一层职责明确：
+
+| 层级 | 目录 | 职责 |
+|------|------|------|
+| **路由层** | `routers/` | HTTP 接口定义、参数校验、错误处理 |
+| **业务层** | `services/` | AI 调用逻辑、业务编排 |
+| **数据层** | `models/` | 请求/响应数据模型（Pydantic） |
+| **提示词层** | `prompts/` | 角色 Prompt 模板管理 |
+| **配置层** | `config.py` | 全局配置（单例模式） |
+
+**为什么分层？**
+- 路由层不写业务逻辑，只做 HTTP 映射
+- 业务层不关心 HTTP，只处理 LLM 调用
+- 数据模型统一校验，避免脏数据
+- 替换 AI 模型时只需改 Service 层
+## 技术栈
+
+- **Python 3.10+** — 编程语言
+- **FastAPI** — Web 框架（替代 Flask，异步原生，自动生成 Swagger 文档）
+- **OpenAI SDK** — 兼容 DeepSeek / Qwen API
+- **Pydantic** — 数据模型验证
+- **JavaScript / HTML / CSS** — 前端聊天界面
+- **uvicorn** — ASGI 服务器
+
+## 功能
+
+- **AI 智能对话** — 调用 DeepSeek / Qwen 大模型
+- **FastAPI RESTful 接口** — /chat、/health、/models
+- **自动 Swagger 文档** — 访问 /docs 即可调试接口
+- **Web 聊天界面** — HTML + JavaScript，前后端分离
+- **聊天气泡** — 用户靠右、AI 靠左
+- **Enter 发送 / Shift+Enter 换行**
+- **Loading 状态** — 发送后显示"正在思考…"
+- **多角色切换** — 内置 5 种角色
+- **流式输出** — 逐字打印 AI 回复
+- **对话历史管理** — Markdown 格式保存/加载
+- **Token 统计** — 每次对话后显示预估用量
+- **错误重试** — API 请求失败时自动重试（最多 3 次）
+- **日志系统** — 按日期分文件存储，敏感信息自动脱敏
+
+## 快速开始
+
+### 1. 克隆项目
+
+`ash
+git clone https://github.com/your-username/AI-ChatBot.git
+cd AI-ChatBot
+`
+
+### 2. 安装依赖
+
+`ash
 pip install -r requirements.txt
-```
+`
 
-### 2. 配置环境变量
+### 3. 配置环境变量
 
-在项目根目录创建 `.env` 文件：
+在项目根目录创建 .env 文件：
 
-```env
+`env
 API_KEY=your_api_key_here
 BASE_URL=https://api.deepseek.com
-MODEL=deepseek-v4-pro
-```
+MODEL=deepseek-chat
+`
 
-### 3. 运行程序
+### 4. 启动后端服务
 
-```bash
-python main.py
-```
+`ash
+# 从 backend 目录
+cd backend
+uvicorn app:app --reload
+`
 
-## 命令参考
+或者：
 
-| 命令 | 功能 |
-|------|------|
-| 直接输入文本 | 与 AI 对话 |
-| `quit` / `exit` / `退出` | 退出程序 |
-| `clear` | 清空当前对话历史 |
-| `switch` | 切换角色 |
-| `save` | 保存对话历史到 `chat_history/` 目录（Markdown 格式，时间戳命名） |
-| `load` | 查看并加载历史对话（默认读取最近 20 条，节省 Token） |
+`ash
+# 从项目根目录
+uvicorn backend.app:app --reload --app-dir backend
+`
 
-## 模块说明
+### 5. 访问接口
 
-### `main.py` — 程序入口
+| 接口 | 方法 | 说明 |
+|------|------|------|
+| http://localhost:8000/docs | - | Swagger 自动生成接口文档 |
+| http://localhost:8000/health | GET | 健康检查 |
+| http://localhost:8000/models | GET | 获取可用模型列表 |
+| http://localhost:8000/chat | POST | 发送聊天消息 |
 
-负责用户交互循环和命令分发。启动时引导用户选择角色，进入主对话循环后解析用户输入并分发到对应功能。
+### 6. 打开前端
 
-### `chat.py` — ChatBot 核心类
+直接用浏览器打开 rontend/index.html，或使用 VS Code Live Server。
 
-封装了完整的对话逻辑：
-- `__init__()` — 初始化 OpenAI 客户端和角色配置
-- `chat()` — 发送消息、调用 API、处理重试
-- `switch_role()` — 切换角色并重置对话历史
-- `save_history()` / `load_history()` — 对话历史持久化
-- `_handle_api_error()` — 统一错误处理和重试策略
+### 7. CLI 模式（Day1-3 保留）
 
-### `config.py` — 配置管理
+`ash
+python -m backend.main
+`
 
-使用单例模式集中管理所有配置项，从 `.env` 文件加载 API 密钥、基础 URL、模型名称等。使用绝对路径确保从任意工作目录运行均可正确加载配置。
+## API 示例
 
-### `prompts.py` — 角色 Prompt 库
+### POST /chat
 
-管理所有角色的系统提示词和显示名称。提供 `get_prompt()`、`get_role_name()`、`list_available_roles()` 接口供 ChatBot 调用。
+请求：
 
-### `save_chat.py` — 对话历史持久化
+`ash
+curl -X POST http://localhost:8000/chat \
+  -H "Content-Type: application/json" \
+  -d '{"message": "你好"}'
+`
 
-核心功能：
-- `save_history_to_md()` — 将对话保存为 Markdown 文件，按时间戳自动命名
-- `load_history_from_md()` — 自动检测文件格式（Markdown / 旧 TXT 格式），加载最近 20 条消息
-- `sanitize_filename()` — 文件名白名单过滤，防止路径穿越攻击
-- `_validate_filepath()` — 验证文件路径必须在 `chat_history/` 目录内
+响应：
 
-### `logger.py` — 日志系统
+`json
+{
+    "answer": "你好！有什么可以帮助你的？"
+}
+`
 
-按日期分文件存储日志（`logs/ai_chatbot_YYYY-MM-DD.log`），对 API 密钥等敏感信息自动脱敏，避免泄露到磁盘。
+## 今日学习成果
 
-### `utils.py` — 工具函数
+- ✅ FastAPI 项目启动成功
+- ✅ /chat 接口可以调用 AI
+- ✅ /health 接口返回服务状态
+- ✅ /models 返回模型列表
+- ✅ /docs 自动生成接口文档
+- ✅ 使用 Pydantic 定义请求模型
+- ✅ 代码按 Router / Service 分层
+- ✅ 前端页面调用后端 API
+- ✅ 聊天气泡 / Enter 发送 / Loading
+- ✅ Git 分支开发流程
 
-- `trim_history()` — 修剪对话历史，保留 system 消息和最近的对话
-- `count_tokens()` — 基于字符数估算 Token 用量（中文 2 字符/token，英文 4 字符/token）
-- `format_token_count()` — 格式化 Token 用量显示
+## 项目路线图
 
-## 扩展开发
+| 阶段 | 内容 | 状态 |
+|------|------|------|
+| **Day1** | AI ChatBot CLI（基础对话） | ✅ |
+| **Day2** | 多角色切换 + 流式输出 | ✅ |
+| **Day3** | 对话历史 + Token 统计 + 日志 | ✅ |
+| **Day4** | FastAPI 后端服务 + RESTful API | ✅ |
+| **Day5** | Web 前端界面 + 前后端分离 | ✅ |
+| **Day6** | 流式输出(SSE) + 多模型切换 | 🚧 |
+| **Day7+** | RAG / Agent / 工具调用 | 📅 |
 
-### 添加新角色
+## 常见问题
 
-在 `prompts.py` 中添加：
+遇到问题时先看 [problems.md](./problems.md)，记录了开发过程中的典型问题。
 
-```python
-NEW_ROLE = """你的专业 Prompt 描述..."""
+| 问题 | 快速解决 |
+|------|---------|
+| CORS 错误 | 检查 `app.py` 中 CORSMiddleware 配置 |
+| 前端 404 | 直接打开 `frontend/index.html`，不要通过 localhost 访问 |
+| API 401 | 检查 `.env` 中 `API_KEY` 是否正确 |
+| 编码错误 | 确保所有文件保存为 UTF-8 |
 
-PROMPT_OPTIONS["new_role_key"] = NEW_ROLE
-ROLE_NAMES["new_role_key"] = "新角色名称"
-```
+---
 
-无需修改其他文件，程序会自动识别新角色。
+## 贡献指南
 
-### 调整配置
+1. 从 `main` 分支创建功能分支：`git checkout -b feature/your-feature`
+2. 完成开发后提交：`git commit -m "feat: 你的功能描述"`
+3. 推送到远程：`git push origin feature/your-feature`
+4. 创建 Pull Request
 
-在 `.env` 中可配置：
+**分支命名规范**：
+- `feature/*` — 新功能
+- `fix/*` — Bug 修复
+- `refactor/*` — 代码重构
 
-| 变量 | 说明 | 默认值 |
-|------|------|--------|
-| `API_KEY` | API 密钥 | 必填 |
-| `BASE_URL` | API 基础 URL | `https://api.deepseek.com` |
-| `MODEL` | 模型名称 | `deepseek-v4-pro` |
+---
 
-在 `config.py` 中可调整：
-
-| 参数 | 说明 | 默认值 |
-|------|------|--------|
-| `MAX_HISTORY_LENGTH` | 最大历史记录条数 | 20 |
-| `STREAM_OUTPUT` | 是否启用流式输出 | True |
-
-## 安全特性
-
-- **路径穿越防护** — 文件名白名单过滤 + `os.path.realpath` 目录校验
-- **输入长度限制** — 用户输入上限 10000 字符，超限自动截断
-- **日志脱敏** — 自动检测并遮蔽 API 密钥等敏感信息
-- **依赖版本锁定** — 使用兼容版本范围，防止供应链风险
-- **敏感文件隔离** — `.env`、`chat_history/`、`logs/` 均不提交到 Git
-
-## 许可证
+## 许可
 
 MIT License
+
+---
+
+*项目持续开发中，欢迎 Star & Fork*
+
+

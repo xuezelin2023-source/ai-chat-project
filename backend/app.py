@@ -1,11 +1,11 @@
-﻿"""
-AI Chat Bot - FastAPI 应用入口
+﻿"""AI Chat Bot - FastAPI 应用入口
 
 启动 AI 聊天后端服务。
 """
 
 from fastapi import FastAPI
-from routers.chat import router as chat_router
+from fastapi.middleware.cors import CORSMiddleware
+from backend.routers.chat import router as chat_router
 
 # 创建 FastAPI 实例
 app = FastAPI(
@@ -18,6 +18,15 @@ app = FastAPI(
 
 # 注册路由
 app.include_router(chat_router)
+
+# CORS 中间件：允许前端跨域请求
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.on_event("startup")
