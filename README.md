@@ -1,7 +1,30 @@
-# AI Chat Assistant
+# AI 数据分析学习项目（15 天冲刺）
 
-一个基于 **FastAPI + DeepSeek/Qwen API** 的企业级 AI 聊天助手。
-支持多角色对话、RESTful API、Web 聊天界面，可作为后端服务被前端、APP、小程序调用。
+> **方向**: AI 数据分析（Python + FastAPI + LLM + ECharts）
+> **计划**: [15day-plan.md](./15day-plan.md)（当前行动）| [30day-plan.md](./30day-plan.md）（长期规划）
+
+本项目是 15 天学习计划的实践记录，包含三个逐步递进的技术项目，覆盖从基础 AI Chat 到 AI 数据分析助手的完整能力栈。
+
+---
+
+## 项目概览
+
+### 已完成（Day1-5）
+
+| 项目 | 天数 | 详细内容 | 技术栈 | 状态 |
+|------|------|----------|--------|------|
+| **CLI Chat** | Day1 | OpenAI SDK 调用大模型，CLI 单轮对话 | Python, OpenAI SDK | ✅ |
+| **多轮对话** | Day2 | messages 上下文传递，system prompt 角色切换，.env 配置管理 | Python, .env | ✅ |
+| **工程化改造** | Day3 | logging 日志系统，对话保存，流式输出(streaming)，Git 分支管理 | Python, logging, Git | ✅ |
+| **FastAPI 后端** | Day4 | RESTful API（/chat, /health, /models），Router/Service/Model 分层架构，Pydantic 数据模型，Swagger 自动文档 | FastAPI, Pydantic, uvicorn | ✅ |
+| **Web 前端** | Day5 | 聊天页面，fetch 调用 API，聊天气泡，Enter/Shift+Enter，Loading 状态，CORS 处理 | HTML, CSS, JavaScript | ✅ |
+
+### 进行中（核心项目）
+
+| 项目 | 天数 | 详细内容 | 技术栈 | 状态 |
+|------|------|----------|--------|:----:|
+| **AI 数据分析助手** | Day3-7 | 上传 Excel -> Pandas 清洗统计 -> LLM 结构化分析报告 -> ECharts 自动图表 -> Markdown/PDF 导出 | Pandas, FastAPI, LLM, ECharts |  |
+| **AI SQL 查询助手** | Day8-10 | 自然语言 -> LLM 生成 SQL -> 数据库执行 -> 结果可视化 + 自然语言总结 | Text-to-SQL, SQLite, LLM, ECharts |  |
 
 ---
 
@@ -38,7 +61,7 @@
 
 ## 项目结构
 
-`
+```
 AI-ChatBot/
 │
 ├── backend/                    # 后端代码
@@ -70,7 +93,7 @@ AI-ChatBot/
 ├── README.md                   项目说明
 ├── chat_history/               对话历史存储
 └── logs/                       日志文件
-`
+```
 
 
 ## 设计思想
@@ -119,41 +142,41 @@ AI-ChatBot/
 
 ### 1. 克隆项目
 
-`ash
+```bash
 git clone https://github.com/your-username/AI-ChatBot.git
 cd AI-ChatBot
-`
+```
 
 ### 2. 安装依赖
 
-`ash
+```bash
 pip install -r requirements.txt
-`
+```
 
 ### 3. 配置环境变量
 
 在项目根目录创建 .env 文件：
 
-`env
+```env
 API_KEY=your_api_key_here
 BASE_URL=https://api.deepseek.com
 MODEL=deepseek-chat
-`
+```
 
 ### 4. 启动后端服务
 
-`ash
+```bash
 # 从 backend 目录
 cd backend
 uvicorn app:app --reload
-`
+```
 
 或者：
 
-`ash
+```bash
 # 从项目根目录
 uvicorn backend.app:app --reload --app-dir backend
-`
+```
 
 ### 5. 访问接口
 
@@ -170,9 +193,9 @@ uvicorn backend.app:app --reload --app-dir backend
 
 ### 7. CLI 模式（Day1-3 保留）
 
-`ash
+```bash
 python -m backend.main
-`
+```
 
 ## API 示例
 
@@ -180,44 +203,31 @@ python -m backend.main
 
 请求：
 
-`ash
+```bash
 curl -X POST http://localhost:8000/chat \
   -H "Content-Type: application/json" \
   -d '{"message": "你好"}'
-`
+```
 
 响应：
 
-`json
+```json
 {
     "answer": "你好！有什么可以帮助你的？"
 }
-`
+```
 
-## 今日学习成果
 
-- ✅ FastAPI 项目启动成功
-- ✅ /chat 接口可以调用 AI
-- ✅ /health 接口返回服务状态
-- ✅ /models 返回模型列表
-- ✅ /docs 自动生成接口文档
-- ✅ 使用 Pydantic 定义请求模型
-- ✅ 代码按 Router / Service 分层
-- ✅ 前端页面调用后端 API
-- ✅ 聊天气泡 / Enter 发送 / Loading
-- ✅ Git 分支开发流程
 
 ## 项目路线图
 
 | 阶段 | 内容 | 状态 |
 |------|------|------|
-| **Day1** | AI ChatBot CLI（基础对话） | ✅ |
-| **Day2** | 多角色切换 + 流式输出 | ✅ |
-| **Day3** | 对话历史 + Token 统计 + 日志 | ✅ |
-| **Day4** | FastAPI 后端服务 + RESTful API | ✅ |
-| **Day5** | Web 前端界面 + 前后端分离 | ✅ |
-| **Day6** | 流式输出(SSE) + 多模型切换 | 🚧 |
-| **Day7+** | RAG / Agent / 工具调用 | 📅 |
+| **Day1-2** | AI Chat（FastAPI + OpenAI SDK + Web UI） | ✅ |
+| **Day3-7** | AI 数据分析助手（Pandas + LLM + ECharts + 报告导出） |  |
+| **Day8-10** | AI SQL 查询助手（Text-to-SQL + 数据库 + 自动可视化） |  |
+
+> 详细每日规划见 [15day-plan.md](./15day-plan.md)
 
 ## 常见问题
 
@@ -229,20 +239,6 @@ curl -X POST http://localhost:8000/chat \
 | 前端 404 | 直接打开 `frontend/index.html`，不要通过 localhost 访问 |
 | API 401 | 检查 `.env` 中 `API_KEY` 是否正确 |
 | 编码错误 | 确保所有文件保存为 UTF-8 |
-
----
-
-## 贡献指南
-
-1. 从 `main` 分支创建功能分支：`git checkout -b feature/your-feature`
-2. 完成开发后提交：`git commit -m "feat: 你的功能描述"`
-3. 推送到远程：`git push origin feature/your-feature`
-4. 创建 Pull Request
-
-**分支命名规范**：
-- `feature/*` — 新功能
-- `fix/*` — Bug 修复
-- `refactor/*` — 代码重构
 
 ---
 

@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException
 from backend.models.request import ChatRequest, ChatResponse, ErrorResponse
 from backend.services.llm import LLMService
 from backend.prompts.default import list_available_roles, list_available_models
+import sys
 
 # 创建路由
 router = APIRouter(tags=["Chat"])
@@ -34,9 +35,18 @@ async def chat(request: ChatRequest):
     支持可选的角色切换（预留功能）。
     """
     try:
+        # 诊断日志：打印收到的请求和 Qwen 配置状态
+        cfg = _llm_service.config
+        print(f"[CHAT] model={request.model}, qwen_available={cfg.qwen_available}", file=sys.stderr)
+        if request.model and "qwen" in request.model:
+            print(f"[CHAT] QWEN_API_KEY loaded: {bool(cfg.QWEN_API_KEY)}", file=sys.stderr)
+            print(f"[CHAT] QWEN_BASE_URL: {cfg.QWEN_BASE_URL}", file=sys.stderr)
+            print(f"[CHAT] qwen_client is None: {_llm_service.qwen_client is None}", file=sys.stderr)
+
         answer = _llm_service.chat(
             message=request.message,
-            role=request.role
+            role=request.role,
+            model=request.model
         )
         return ChatResponse(answer=answer)
 
@@ -45,6 +55,7 @@ async def chat(request: ChatRequest):
     except ConnectionError as e:
         raise HTTPException(status_code=502, detail=str(e))
     except RuntimeError as e:
+        print(f"[CHAT ERROR] {e}", file=sys.stderr)
         raise HTTPException(status_code=500, detail=str(e))
 
 

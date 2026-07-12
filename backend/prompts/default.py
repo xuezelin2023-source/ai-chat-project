@@ -104,9 +104,21 @@ def list_available_roles() -> list[tuple[str, str]]:
     return list(ROLE_NAMES.items())
 
 
-def list_available_models() -> list[str]:
-    """列出预配置的可用模型（为 Day5 模型切换预留）"""
+def list_available_models() -> list[dict]:
+    """列出所有可用模型，每条包含 key / name / provider"""
     return [
-        "deepseek-chat",
-        "qwen-plus"
+        # DeepSeek 系列
+        {"key": "deepseek-v4-pro",   "name": "DeepSeek V4 Pro",   "provider": "DeepSeek"},
+        {"key": "deepseek-v4-flash", "name": "DeepSeek V4 Flash", "provider": "DeepSeek"},
+        # 通义千问系列
+        {"key": "qwen3.7-plus",  "name": "Qwen 3.7 Plus",     "provider": "通义千问"},
+        {"key": "qwen3.7-max",   "name": "Qwen 3.7 Max",      "provider": "通义千问"},
     ]
+
+
+def get_model_provider(model_key: str) -> str | None:
+    """根据模型 key 返回对应的提供商标识，None 表示 DeepSeek"""
+    for m in list_available_models():
+        if m["key"] == model_key:
+            return m["provider"]
+    return None

@@ -19,6 +19,10 @@ class ChatRequest(BaseModel):
         default=None,
         description="角色 key（可选，预留角色切换功能）"
     )
+    model: str | None = Field(
+        default=None,
+        description="模型名称（可选，从前端下拉框传入）"
+    )
 
 
 class ChatResponse(BaseModel):

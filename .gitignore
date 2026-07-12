@@ -1,4 +1,3 @@
-
 # 环境变量文件（包含敏感信息）
 .env
 # 虚拟环境
@@ -19,6 +18,9 @@ key.txt
 
 .idea/
 config.py
+#agent学习计划
+15day-plan.md
+30day-plan.md
 
 
 

@@ -3,6 +3,8 @@
 const chatBox = document.getElementById("chat-box");
 const userInput = document.getElementById("user-input");
 const sendBtn = document.getElementById("send-btn");
+const modelSelect = document.getElementById("model-select");
+const roleSelect = document.getElementById("role-select");
 
 const API_URL = "http://localhost:8000";
 
@@ -49,6 +51,60 @@ function autoResizeTextarea() {
     userInput.style.height = Math.min(userInput.scrollHeight, 120) + "px";
 }
 
+// ===== 加载模型列表 =====
+async function loadModels() {
+    try {
+        const response = await fetch(API_URL + "/models");
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const models = await response.json();
+        modelSelect.innerHTML = "";
+        // 添加默认选项
+        const defaultOpt = document.createElement("option");
+        defaultOpt.value = "";
+        defaultOpt.textContent = "默认模型";
+        modelSelect.appendChild(defaultOpt);
+        // 按 provider 分组
+        var groups = {};
+        models.forEach(function (m) {
+            if (!groups[m.provider]) groups[m.provider] = [];
+            groups[m.provider].push(m);
+        });
+        Object.keys(groups).forEach(function (provider) {
+            var optgroup = document.createElement("optgroup");
+            optgroup.label = provider;
+            groups[provider].forEach(function (m) {
+                var opt = document.createElement("option");
+                opt.value = m.key;
+                opt.textContent = m.name;
+                optgroup.appendChild(opt);
+            });
+            modelSelect.appendChild(optgroup);
+        });
+    } catch (error) {
+        console.error("加载模型列表失败:", error);
+        modelSelect.innerHTML = '<option value="">加载失败</option>';
+    }
+}
+
+// ===== 加载角色列表 =====
+async function loadRoles() {
+    try {
+        const response = await fetch(API_URL + "/roles");
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const roles = await response.json();
+        roleSelect.innerHTML = "";
+        roles.forEach(function (r) {
+            const opt = document.createElement("option");
+            opt.value = r.key;
+            opt.textContent = r.name;
+            roleSelect.appendChild(opt);
+        });
+    } catch (error) {
+        console.error("加载角色列表失败:", error);
+        roleSelect.innerHTML = '<option value="">加载失败</option>';
+    }
+}
+
 // ===== 发送消息 =====
 let isLoading = false;
 
@@ -70,7 +126,11 @@ async function sendMessage() {
         const response = await fetch(API_URL + "/chat", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ message: message })
+            body: JSON.stringify({
+                message: message,
+                role: roleSelect.value || null,
+                model: modelSelect.value || null
+            })
         });
 
         if (!response.ok) {
@@ -83,7 +143,13 @@ async function sendMessage() {
 
     } catch (error) {
         loadingDiv.remove();
-        appendMessage("assistant", "抱歉，请求失败了。请检查：\n1. 后端服务是否启动（`uvicorn backend.app:app --reload`）\n2. 网络连接是否正常\n3. 控制台 Network 标签查看具体错误");
+        var errMsg = "抱歉，请求失败了。";
+        if (error instanceof TypeError) {
+            errMsg += "\n无法连接到后端，请确认服务已启动（`uvicorn backend.app:app --reload`）";
+        } else {
+            errMsg += "\n服务端返回了错误，请查看终端中的详细错误信息。";
+        }
+        appendMessage("assistant", errMsg);
         console.error("Fetch error:", error);
     } finally {
         isLoading = false;
@@ -110,6 +176,8 @@ sendBtn.addEventListener("click", sendMessage);
 // ===== 页面加载完成后聚焦输入框 =====
 window.addEventListener("load", function () {
     userInput.focus();
+    loadModels();
+    loadRoles();
 });
 
 // ===== Console 提示 =====
