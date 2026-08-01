@@ -1,4 +1,4 @@
-# AI 数据分析学习项目（15 天冲刺）
+# AI 数据分析学习项目
 
 > **方向**: AI 数据分析（Python + FastAPI + LLM + ECharts）
 > **计划**: [15day-plan.md](./15day-plan.md)（当前行动）| [30day-plan.md](./30day-plan.md）（长期规划）
